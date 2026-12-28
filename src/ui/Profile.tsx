@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { normaliseUsername } from '../lib/chesscom'
 import type { Progress } from '../lib/puzzles'
 import { eraseAll, loadProgress, loadRead, loadReviewed, type Profile } from '../lib/store'
+import { RestoreCopy, SaveCopy } from './Backup'
 import { Install } from './Install'
 import { ConnectForm } from './Login'
 
@@ -42,9 +43,15 @@ export function ProfilePage({ profile, onSave, onLeave }: { profile: Profile; on
         <h2>App sul telefono</h2>
         <Install />
       </section>
+      <section class="stack">
+        <h2>Copia di sicurezza</h2>
+        <p>Salva in un file i tuoi progressi: esercizi, errori da ripassare e partite dal vivo. Ti serve se cambi telefono o per continuare sul PC.</p>
+        <SaveCopy />
+        <RestoreCopy replaces />
+      </section>
       <section>
         <h2>Dati su questo dispositivo</h2>
-        <p>Partite, analisi e progressi sono salvati solo qui. Uscendo vengono cancellati.</p>
+        <p>Partite, analisi e progressi sono salvati solo qui. Uscendo vengono cancellati: prima salva una copia.</p>
         {confirm ? (
           <div class="actions">
             <button class="danger" onClick={async () => { await eraseAll(); onLeave() }}>Esci e cancella tutto</button>

@@ -4,6 +4,7 @@ App web installabile per migliorare a scacchi, in italiano, per telefono, tablet
 
 - **Partite**: scarica le partite finite da chess.com (basta il nome utente) e le commenta mossa per mossa, con un colore per ogni giudizio.
 - **Tattiche su misura**: l'app esamina da sola le ultime 30 partite, classifica gli errori (tattica subita, occasione persa, scelta di posizione) e ne ricava sessioni da 8 esercizi: la tua posizione da correggere, il tuo errore visto dall'avversario e situazioni simili. Le posizioni riuscite tornano dopo 1, 3, 7 e 21 giorni, a colori invertiti o allo specchio.
+- **Copia di sicurezza**: dal Profilo si salvano i progressi in un file e si ripristinano, anche su un altro dispositivo.
 - **Tattiche generali**: 5146 esercizi divisi per tema.
 - **Aggiornamento**: con l'app aperta cerca partite nuove ogni minuto e quando ci torni sopra.
 - **Dal vivo** (telefono e tablet): segue con la telecamera una partita su una scacchiera vera. Allenamento commenta e suggerisce subito; Partita registra in silenzio e commenta alla fine.

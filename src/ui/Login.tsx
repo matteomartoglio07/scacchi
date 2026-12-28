@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { ChessComError, fetchPlayer, normaliseUsername, type ChessComPlayer } from '../lib/chesscom'
 import type { Profile } from '../lib/store'
+import { RestoreCopy } from './Backup'
 import { MiniBoard } from './Board'
 
 export const LEVELS: [number, string, string][] = [
@@ -65,6 +66,7 @@ export function Login({ onDone }: { onDone: (p: Profile) => void }) {
             <p>Rivedi le tue partite, allenati con le tattiche e leggi le partite che hanno fatto la storia.</p>
             <ConnectForm action="Accedi" onFound={(p) => { setPlayer(p); setName(p.username); setStep('about') }} />
             <button class="link" onClick={() => setStep('about')}>Entra senza chess.com</button>
+            <RestoreCopy replaces={false} />
           </>
         ) : (
           <form class="stack" onSubmit={finish} noValidate>
