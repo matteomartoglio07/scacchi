@@ -132,6 +132,7 @@ export function Stats({ profile }: { profile: Profile }) {
           <section>
             <h2>Aperture</h2>
             <ul class="bars">{r.openings.slice(0, 6).map((o) => <Row key={o.color + o.name} name={o.name} note={`${o.color === 'white' ? 'Bianco' : 'Nero'}, ${games(o.n)}`} t={o} />)}</ul>
+            <a href="#/aperture">Ripassa le tue aperture</a>
           </section>
         )}
         {after.n >= 3 && rest.n >= 3 && (

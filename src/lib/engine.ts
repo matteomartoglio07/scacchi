@@ -8,6 +8,9 @@ export interface Evaluation {
   second?: Score
 }
 
+/** Una mossa possibile e quanto vale. */
+export interface Candidate { uci: string; score: Score }
+
 export interface Evaluator {
   evaluate(fen: string): Promise<Evaluation>
   /** Quante posizioni può valutare insieme. */
@@ -74,6 +77,28 @@ export class Engine implements Evaluator {
         else reject(new Error('Il motore non ha valutato la posizione.'))
       }
       this.worker.postMessage('ucinewgame')
+      this.worker.postMessage(`position fen ${fen}`)
+      this.worker.postMessage(`go depth ${DEPTH} nodes ${nodes}`)
+    })
+  }
+
+  /** Valuta insieme più mosse della stessa posizione, dalla migliore. Meno preciso di `evaluate`. */
+  async candidates(fen: string, lines: number, nodes: number): Promise<Candidate[]> {
+    await this.ready
+    return new Promise((resolve, reject) => {
+      const found = new Map<number, Candidate>()
+      this.fail = reject
+      this.onLine = (l) => {
+        const info = parseInfo(l)
+        if (info) found.set(info.rank, { uci: info.pv[0], score: toWhite(info.score, fen) })
+        if (!l.startsWith('bestmove')) return
+        this.worker.postMessage('setoption name MultiPV value 2')
+        // A ricerca interrotta una mossa può comparire in due posti: vale il primo.
+        const list = [...found].sort(([a], [b]) => a - b).map(([, c]) => c)
+        resolve(list.filter((c, i) => list.findIndex((x) => x.uci === c.uci) === i))
+      }
+      this.worker.postMessage('ucinewgame')
+      this.worker.postMessage(`setoption name MultiPV value ${lines}`)
       this.worker.postMessage(`position fen ${fen}`)
       this.worker.postMessage(`go depth ${DEPTH} nodes ${nodes}`)
     })

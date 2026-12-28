@@ -3,7 +3,7 @@ import { getMany, setMany } from 'idb-keyval'
 import { saveProfile, type Profile } from './store'
 
 /** Dati che non si possono recuperare altrove. Partite e analisi restano fuori: si riscaricano e si rifanno. */
-const KEYS = ['profile', 'progress', 'mistakes', 'esaminate', 'allenamento', 'reviewed', 'read', 'dalvivo', 'dalvivo-aperta', 'ricerca-ferma'] as const
+const KEYS = ['profile', 'progress', 'mistakes', 'esaminate', 'allenamento', 'rigiocate', 'aperture', 'reviewed', 'read', 'dalvivo', 'dalvivo-aperta', 'ricerca-ferma'] as const
 type Key = (typeof KEYS)[number]
 type Data = Partial<Record<Key, unknown>> & { profile: Profile }
 
@@ -60,6 +60,8 @@ const CHECKS: Record<Key, Check> = {
   })),
   esaminate: record(shape({ at: number, version: number })),
   allenamento: record(list(flag)),
+  rigiocate: record(shape({ won: flag, tries: number, at: number })),
+  aperture: record(shape({ level: number, due: number })),
   reviewed: list(text),
   read: list(text),
   dalvivo: list(live),

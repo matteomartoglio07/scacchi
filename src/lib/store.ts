@@ -2,6 +2,8 @@ import { clear, get, set, update } from 'idb-keyval'
 import { ANALYSIS_VERSION, type Analysis } from './analyse'
 import type { Color, Game } from './chesscom'
 import type { NewsGame } from './news'
+import { recordReplay, type Replays } from './replay'
+import { remember, type Memory } from './repertoire'
 import { newProgress, type Progress } from './puzzles'
 import { mergeMistakes, mistakeFrom, type Mistake, type Scanned, type Training } from './training'
 
@@ -119,6 +121,18 @@ export const updateMistake = (id: string, how: (m: Mistake) => Mistake) =>
 export const loadTraining = async () => (await read<Training>('allenamento')) ?? {}
 export const recordTraining = (group: string, won: boolean) =>
   change<Training>('allenamento', (old = {}) => ({ ...old, [group]: [...(old[group] ?? []), won].slice(-20) }))
+
+/** Errori rigiocati contro il computer. */
+export const loadReplays = async () => (await read<Replays>('rigiocate')) ?? {}
+export const saveReplay = (id: string, won: boolean) => change<Replays>('rigiocate', (old = {}) => recordReplay(old, id, won))
+
+/** Ripasso delle aperture, posizione per posizione. */
+export const loadMemory = async () => (await read<Memory>('aperture')) ?? {}
+/** Restituisce il ripasso aggiornato, anche se l'archivio è bloccato. */
+export async function rememberSpot(now: Memory, fen: string, right: boolean): Promise<Memory> {
+  await change<Memory>('aperture', (old = {}) => remember(old, fen, right))
+  return remember(now, fen, right)
+}
 
 export const loadScanPaused = async () => (await read<boolean>('ricerca-ferma')) ?? false
 export const saveScanPaused = (paused: boolean) => write('ricerca-ferma', paused)

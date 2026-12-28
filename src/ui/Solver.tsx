@@ -150,7 +150,9 @@ export function Solver({ task, prompt, report, next, nextLabel = 'Prossimo eserc
             ) : <p>{prompt ?? intro(task)}</p>}
         </section>
         <div class="actions">
-          {ended ? <button class="primary" onClick={next}>{nextLabel}</button> : (
+          {ended ? <button class="primary" onClick={next}>{nextLabel}</button> : null}
+          {ended && kind === 'correct' && <a class="secondary" href={`#/rigioca/${mistake!.id}`}>Rigioca da qui</a>}
+          {!ended && (
             <>
               <button class="secondary" disabled={status !== 'play' || hint} onClick={() => { setHint(true); setUsedHint(true) }}>Suggerimento</button>
               <button class="secondary" disabled={status !== 'play'} onClick={reveal}>Mostra la soluzione</button>

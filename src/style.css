@@ -125,6 +125,10 @@ main > :is(.primary, .secondary) { width: auto; }
 .scores dd { font-size: 1.7rem; line-height: 1.1; font-weight: 700; font-stretch: 85%; font-variant-numeric: tabular-nums; }
 .path { display: grid; gap: .2rem; padding: 1.1rem; background: var(--sheet); border-radius: 16px; color: inherit; text-decoration: none; }
 .path strong { font-size: 1.15rem; }
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.exits, .exits ul { display: grid; gap: 1rem; }
+.exit { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.exit > div:last-child { display: grid; gap: .4rem; justify-items: start; align-content: start; }
 .path:hover { background: var(--raised); }
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); column-gap: 1.5rem; }
 .themes a { display: grid; align-content: start; height: 100%; padding: .75rem .25rem; border-top: 1px solid var(--rule); color: inherit; text-decoration: none; }

@@ -20,6 +20,10 @@ export function Tactics({ profile }: { profile: Profile }) {
     <>
       <h1>Tattiche</h1>
       <MadeForYou profile={profile} />
+      <div class="paths">
+        <a class="path" href="#/rigioca"><strong>Rigioca i tuoi errori</strong><span>Riparti da dove hai sbagliato e finisci la partita contro il computer.</span></a>
+        <a class="path" href="#/aperture"><strong>Le tue aperture</strong><span>Ripassa le prime mosse che giochi davvero, partendo da dove esci dalla teoria.</span></a>
+      </div>
       <h2>Esercizi generali</h2>
       <dl class="scores">
         <div><dt>Punteggio</dt><dd>{progress.rating}</dd></div>

@@ -361,6 +361,7 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
                   <button class="secondary" onClick={() => setRetry({ fen: ply.fenBefore, state: 'try', count: 0 })}>Riprova tu</button>
                   <button class="secondary" onClick={() => showLine('why')}>{said?.show ?? 'Perché?'}</button>
                   <button class="secondary" onClick={() => showLine('best')}>Mossa migliore</button>
+                  {weak && subject.id && <a class="secondary" href={`#/rigioca/${subject.id}-${at - 1}`}>Rigioca da qui</a>}
                   {weak && weak !== 'posizione' && <a class="secondary" href={`#/tattiche/debole-${weak}`}>Allena: {groupInfo(weak).name.toLowerCase()}</a>}
                 </>
               )}

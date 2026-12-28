@@ -11,6 +11,8 @@ import { Live } from './Live'
 import { isHandheld } from './useCamera'
 import { Login } from './Login'
 import { ProfilePage } from './Profile'
+import { OpeningList, OpeningPage } from './Openings'
+import { Replay, ReplayList } from './Replay'
 import { Reader } from './Reader'
 import { GameReview, NewsReview } from './Review'
 import { Puzzles, Tactics } from './Tactics'
@@ -23,10 +25,10 @@ const NAV: [string, string, IconName][] = [
 // La telecamera serve su telefono e tablet: sul PC la voce non compare.
 const SECTIONS = NAV.filter(([path]) => path !== 'dalvivo' || isHandheld())
 /** Pagine interne che appartengono a una sezione del menu. */
-const PARENT: Record<string, string> = { partita: 'partite', attualita: 'libro' }
+const PARENT: Record<string, string> = { partita: 'partite', attualita: 'libro', rigioca: 'tattiche', aperture: 'tattiche' }
 
 /** Pagine che usano il motore o la telecamera: la ricerca in sottofondo aspetta. */
-const HEAVY = ['partita', 'attualita', 'dalvivo']
+const HEAVY = ['partita', 'attualita', 'dalvivo', 'rigioca', 'aperture']
 const DAY = 86400
 
 const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
@@ -79,6 +81,8 @@ export function App() {
             : arg === 'allenamento' || arg === 'errori' ? <Session key={arg} profile={profile} />
             : arg.startsWith('debole-') ? <Session key={arg} profile={profile} only={arg.slice(7)} />
             : <Puzzles key={arg} theme={arg} profile={profile} />)
+          : page === 'rigioca' ? (arg ? <Replay key={arg} id={arg} profile={profile} /> : <ReplayList profile={profile} />)
+          : page === 'aperture' ? (arg ? <OpeningPage key={arg} id={arg} profile={profile} /> : <OpeningList profile={profile} />)
           : page === 'libro' ? (arg && arg !== 'tornei' ? <Reader key={arg} id={arg} /> : <Book tab={arg ? 'tornei' : 'classici'} />)
           : page === 'attualita' ? <NewsReview key={arg} id={arg} />
           : page === 'dalvivo' ? <Live />
