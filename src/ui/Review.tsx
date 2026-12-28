@@ -7,6 +7,7 @@ import { Engine, EnginePool } from '../lib/engine'
 import { formatScore, isError, isKey, isSerious, winPercent, type Score, type Verdict } from '../lib/judge'
 import type { NewsGame } from '../lib/news'
 import { loadOpenings } from '../lib/openings'
+import { gameRatings } from '../lib/performance'
 import { goodEnough } from '../lib/retry'
 import { isLive, loadAnalysis, loadLibrary, loadLive, loadNews, mistakesOf, recordReview, saveAnalysis, type LiveGame } from '../lib/store'
 import { Board, type Arrow } from './Board'
@@ -37,6 +38,8 @@ interface Subject {
   source: string
   /** Precisione ufficiale di chess.com, se la partita è stata revisionata lì. */
   accuracy?: Record<Color, number>
+  /** Serve alla stima dell'Elo: c'è solo per le partite di chess.com. */
+  rated?: { winner: Color | null; timeClass: string }
   back: [string, string]
 }
 
@@ -61,6 +64,7 @@ export function GameReview({ id, user }: { id: string; user: string }) {
   return <Review subject={{
     ...game, orientation: game.userColor, mine: game.userColor,
     title: `${RESULT[game.outcome]} contro ${game[other(game.userColor)].name}`, subtitle: game.opening,
+    rated: { timeClass: game.timeClass, winner: game.outcome === 'draw' ? null : game.outcome === 'win' ? game.userColor : other(game.userColor) },
     source: 'chess.com', back: ['#/partite', 'Le tue partite'],
   }} />
 }
@@ -430,6 +434,10 @@ function Summary({ subject, analysis }: { subject: Subject; analysis: Analysis }
   const count = (v: Verdict, c: Color) => analysis.plies.filter((p) => p.verdict === v && p.color === c).length
   const official = subject.accuracy
   const accuracy = official ?? analysis.accuracy
+  const moves = (c: Color) => analysis.plies.filter((p) => p.color === c).length
+  const elo = subject.rated ? gameRatings({
+    ...subject.rated, accuracy, ratings: { white: subject.white.rating, black: subject.black.rating }, moves: { white: moves('white'), black: moves('black') },
+  }) : null
   const head = (c: Color) => <th scope="col"><span class={`side ${c}`} role="img" aria-label={c === 'white' ? 'Bianco' : 'Nero'} /> {c === subject.mine ? 'Tu' : subject[c].name}</th>
   return (
     <>
@@ -441,6 +449,13 @@ function Summary({ subject, analysis }: { subject: Subject; analysis: Analysis }
             <td><span class={subject.mine === 'white' ? 'yours' : ''}>{percent(accuracy.white)}</span></td><td />
             <td><span class={subject.mine === 'black' ? 'yours' : ''}>{percent(accuracy.black)}</span></td>
           </tr>
+          {elo && (
+            <tr class="accuracy">
+              <th scope="row">Elo stimato</th>
+              <td><span class={subject.mine === 'white' ? 'yours' : ''}>{elo.white}</span></td><td />
+              <td><span class={subject.mine === 'black' ? 'yours' : ''}>{elo.black}</span></td>
+            </tr>
+          )}
           {(Object.keys(VERDICTS) as Verdict[]).filter((v) => v !== 'forced').map((v) => (
             <tr key={v} class={`v-${v}`}><th scope="row">{VERDICTS[v].name}</th><td>{count(v, 'white')}</td><td><Badge v={v} /></td><td>{count(v, 'black')}</td></tr>
           ))}
@@ -449,6 +464,7 @@ function Summary({ subject, analysis }: { subject: Subject; analysis: Analysis }
       <p class="quiet">{official
         ? 'La precisione è quella ufficiale di chess.com. I giudizi sulle singole mosse li calcola questa app: chess.com non li pubblica, quindi qualcuno può essere diverso.'
         : `La precisione è una stima, di solito a 3 o 4 punti da quella di chess.com.${subject.source === 'chess.com' ? ' Se revisioni la partita su chess.com, qui compare il valore ufficiale.' : ''}`}</p>
+      {elo && <p class="quiet">L’Elo stimato dice a che livello è stata giocata questa singola partita. Conta la precisione rispetto a chi ha il vostro punteggio, più il risultato. chess.com non pubblica la sua formula, quindi il numero può differire dal suo anche di 200 punti o più.</p>}
     </>
   )
 }
