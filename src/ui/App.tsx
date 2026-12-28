@@ -73,7 +73,7 @@ export function App() {
         ))}
       </nav>
       <main>
-        {page === 'partite' ? <Games key={profile.chesscom} profile={profile} />
+        {page === 'partite' ? <Games key={profile.chesscom} profile={profile} tab={arg === 'andamento' ? 'andamento' : 'elenco'} />
           : page === 'partita' ? <GameReview key={arg} id={arg} user={profile.chesscom ?? ''} />
           : page === 'tattiche' ? (!arg ? <Tactics profile={profile} />
             : arg === 'allenamento' || arg === 'errori' ? <Session key={arg} profile={profile} />

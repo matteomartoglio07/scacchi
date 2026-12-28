@@ -243,6 +243,26 @@ cg-board square.sq-blunder { background: color-mix(in srgb, #d4202f 72%, transpa
 .summary .accuracy td { padding-block: .7rem; }
 .accuracy td span { display: inline-block; min-width: 4.6rem; padding: .3rem .5rem; border-radius: 10px; font-size: 1.35rem; font-weight: 750; background: var(--raised); }
 .accuracy td .yours { background: #f4f6ee; color: #10242a; }
+.summary .phase td { font-size: 1rem; }
+.summary .phase .quiet { color: var(--quiet); }
+
+/* Andamento */
+.stats, .stats-grid, .stats section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; align-content: start; }
+.stats, .stats-grid { gap: 1.75rem; }
+.stats > .secondary { justify-self: start; }
+.advice { padding: 1.1rem 1.15rem; background: var(--sheet); border-radius: 16px; }
+.advice ul { display: grid; gap: .7rem; }
+.advice li { padding-left: .9rem; border-left: 4px solid var(--biro); max-width: 68ch; }
+.bars { display: grid; gap: .8rem; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: baseline; }
+.much { font-family: var(--head); font-weight: 750; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.bar, .split { grid-column: 1 / -1; height: .7rem; border-radius: 6px; background: var(--sheet); overflow: hidden; }
+.bar span { display: block; height: 100%; min-width: 3px; background: var(--biro); border-radius: 6px; }
+.split { display: flex; gap: 2px; height: 1.35rem; }
+.split span { flex-basis: 0; min-width: 1.4rem; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.35rem; color: #10242a; }
+.split .win { background: var(--green); } .split .draw { background: var(--quiet); } .split .loss { background: var(--red); }
+.trend { width: 100%; height: 6rem; background: #0a1518; border-radius: 10px; }
+.trend polyline { fill: none; stroke: var(--biro); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 progress { height: .7rem; accent-color: var(--biro); }
 .who { display: flex; align-items: center; gap: 1rem; }
 main > section { display: grid; gap: .5rem; justify-items: start; }
@@ -313,6 +333,7 @@ main > section > form { max-width: 26rem; width: 100%; }
   .desk { grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 1fr); gap: 2rem; }
   .table { max-width: min(100%, max(22rem, calc(100dvh - 15rem))); margin: 0; justify-self: end; position: sticky; top: 1rem; }
   .today { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.25rem 3rem; }
 }
 @media (min-width: 76rem) {
   .shell { grid-template-columns: 15rem minmax(0, 1fr); }

@@ -1,6 +1,6 @@
 import { Chess, type Move } from 'chess.js'
 import type { Color } from './chesscom'
-import { explain, sacrificed, sanIt } from './comment'
+import { sacrificed, sanIt } from './comment'
 import type { Evaluation, Evaluator } from './engine'
 import { classify, gameAccuracy, winPercent, type Score, type Verdict } from './judge'
 import { openingIt, positionKey, type Openings } from './openings'
@@ -13,8 +13,10 @@ export interface Ply {
   fen: string
   score: Score
   verdict: Verdict
-  comment: string
-  lesson: string
+  /** Nome dell'apertura, per le mosse di teoria. Il commento si ricava con `commentOn`. */
+  opening?: string
+  /** Usato dalle prime versioni. */
+  comment?: string
   /** Seguito migliore dalla posizione prima della mossa, in notazione e2e4. */
   bestLine: string[]
   /** Risposta migliore dell'avversario e seguito. */
@@ -117,13 +119,9 @@ export async function analyseGame(
       winSecond: before.second && winPercent(before.second, color),
     })
     gift = loss
-    const comment = explain({
-      move, previous: moves[i - 1], verdict, before: before.score, after: after.score,
-      bestLine: before.pv, replyLine: after.pv, opening,
-    })
     return {
       san: sanIt(move.san), uci: move.lan, color, fenBefore: move.before, fen: move.after, score: after.score, verdict,
-      comment: comment.text, lesson: comment.lesson, bestLine: before.pv.slice(0, 7), replyLine: after.pv.slice(0, 6),
+      ...(verdict === 'book' && opening && { opening }), bestLine: before.pv.slice(0, 7), replyLine: after.pv.slice(0, 6),
     }
   })
 

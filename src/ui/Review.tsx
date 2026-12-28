@@ -5,6 +5,8 @@ import { fetchAccuracy, type Color, type Game } from '../lib/chesscom'
 import { playLine, sanIt } from '../lib/comment'
 import { Engine, EnginePool } from '../lib/engine'
 import { formatScore, isError, isKey, isSerious, winPercent, type Score, type Verdict } from '../lib/judge'
+import { seconds, thinkTimes } from '../lib/clock'
+import { commentOn, gradeOf, overview, phaseAccuracy, PHASES } from '../lib/review'
 import type { NewsGame } from '../lib/news'
 import { loadOpenings } from '../lib/openings'
 import { gameRatings } from '../lib/performance'
@@ -40,9 +42,12 @@ interface Subject {
   accuracy?: Record<Color, number>
   /** Serve alla stima dell'Elo: c'è solo per le partite di chess.com. */
   rated?: { winner: Color | null; timeClass: string }
+  /** Chi ha vinto; null se è patta. Assente se non si sa. */
+  winner?: Color | null
   back: [string, string]
 }
 
+const winnerOf = (g: Game): Color | null => (g.outcome === 'draw' ? null : g.outcome === 'win' ? g.userColor : other(g.userColor))
 const RESULT = { win: 'Hai vinto', loss: 'Hai perso', draw: 'Patta' }
 
 export function GameReview({ id, user }: { id: string; user: string }) {
@@ -64,7 +69,7 @@ export function GameReview({ id, user }: { id: string; user: string }) {
   return <Review subject={{
     ...game, orientation: game.userColor, mine: game.userColor,
     title: `${RESULT[game.outcome]} contro ${game[other(game.userColor)].name}`, subtitle: game.opening,
-    rated: { timeClass: game.timeClass, winner: game.outcome === 'draw' ? null : game.outcome === 'win' ? game.userColor : other(game.userColor) },
+    winner: winnerOf(game), rated: { timeClass: game.timeClass, winner: winnerOf(game) },
     source: 'chess.com', back: ['#/partite', 'Le tue partite'],
   }} />
 }
@@ -76,7 +81,7 @@ function liveSubject(g: LiveGame): Subject {
   const won = g.result === '1-0' ? 'white' : g.result === '0-1' ? 'black' : null
   const outcome = g.result === '*' ? 'Partita interrotta' : !won ? 'Patta' : !g.mine ? `Vince il ${won === 'white' ? 'Bianco' : 'Nero'}` : won === g.mine ? 'Hai vinto' : 'Hai perso'
   return {
-    id: g.id, endTime: g.date / 1000, pgn: chess.pgn(), white: { name: name('white'), rating: 0 }, black: { name: name('black'), rating: 0 },
+    id: g.id, winner: g.result === '*' ? undefined : won, endTime: g.date / 1000, pgn: chess.pgn(), white: { name: name('white'), rating: 0 }, black: { name: name('black'), rating: 0 },
     orientation: g.mine ?? 'white', mine: g.mine, title: g.rival ? `${outcome} contro ${g.rival}` : outcome,
     subtitle: 'Partita dal vivo', source: '', back: ['#/dalvivo', 'Dal vivo'],
   }
@@ -192,6 +197,9 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
   const engine = useRef<Engine | null>(null)
   const table = useRef<HTMLDivElement>(null)
   const ply = at > 0 ? plies[at - 1] : undefined
+  const said = useMemo(() => (at > 0 ? commentOn(analysis, at - 1) : undefined), [analysis, at])
+  const times = useMemo(() => { const t = thinkTimes(subject.pgn); return t.length === plies.length ? t : [] }, [subject, plies])
+  const story = useMemo(() => overview(analysis, { mine, winner: subject.winner, times }), [analysis, times])
 
   useEffect(() => () => engine.current?.dispose(), [])
 
@@ -265,7 +273,9 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
   let last = ply?.uci
   let verdict: Verdict | undefined = ply?.verdict
   let tint: 'right' | 'wrong' | undefined
-  let arrows: Arrow[] = correctable && ply && isSerious(ply.verdict) ? [{ uci: ply.bestLine[0], brush: 'green' }] : []
+  // Verde: che cosa si poteva giocare. Rossa: come l'avversario punisce l'errore.
+  let arrows: Arrow[] = correctable && ply && isSerious(ply.verdict)
+    ? [{ uci: ply.bestLine[0], brush: 'green' }, ...(said?.show && ply.replyLine[0] ? [{ uci: ply.replyLine[0], brush: 'red' } as Arrow] : [])] : []
   if (line) {
     fen = line.frames[line.step]
     last = line.step ? line.ucis[line.step - 1] : undefined
@@ -305,15 +315,17 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
             <>
               <h2>{total === 0 ? 'Nessun momento critico' : total === 1 ? 'Un momento chiave' : `${total} momenti chiave`}</h2>
               <p>{total === 0 ? 'Una partita equilibrata: scorrila mossa per mossa.' : 'Ti porto dove la partita è cambiata: errori, mosse mancate e mosse forti.'}</p>
+              {story.lines.length > 0 && <p>{story.lines.join(' ')}</p>}
+              {story.turn && <p>La mossa che ha deciso la partita è <button class="link" onClick={() => { setTab('moves'); go(story.turn!); showBoard() }}>{moveNumber(plies[story.turn - 1])} {plies[story.turn - 1].san}</button>.</p>}
             </>
           ) : retry ? (
             <>
               <h2>{solved ? (retry.state === 'right' ? 'Esatto, è la mossa migliore' : 'Va bene anche questa') : retry.state === 'wrong' ? 'Non basta' : retry.state === 'check' ? 'Controllo la mossa…' : 'Trova una mossa migliore'}</h2>
-              <p>{solved ? (ply.lesson || 'Hai corretto il punto critico.') : retry.state === 'wrong' ? 'Questa mossa non risolve il problema. Guarda che cosa minaccia l’avversario.' : `Tocca un pezzo e poi la casa. In partita è stata giocata ${ply.san}.`}</p>
+              <p>{solved ? (said?.lesson || 'Hai corretto il punto critico.') : retry.state === 'wrong' ? 'Questa mossa non risolve il problema. Guarda che cosa minaccia l’avversario.' : `Tocca un pezzo e poi la casa. In partita è stata giocata ${ply.san}.`}</p>
             </>
           ) : line ? (
             <>
-              <h2>{line.kind === 'best' ? 'Come si doveva giocare' : 'Perché non va'}</h2>
+              <h2>{line.kind === 'best' ? 'Come si doveva giocare' : 'Che cosa succede dopo'}</h2>
               <p class="variation">{line.sans.map((s, i) => (
                 <button key={i} aria-current={line.step === i + 1 ? 'step' : undefined} onClick={() => setLine({ ...line, auto: false, step: i + 1 })}>{s}</button>
               ))}</p>
@@ -321,8 +333,9 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
           ) : (
             <>
               <h2><Badge v={ply.verdict} /><span>{moveNumber(ply)} {ply.san} <em>è {VERDICTS[ply.verdict].label}</em></span></h2>
-              <p>{ply.comment}</p>
-              {ply.lesson && ply.color === (mine ?? ply.color) && <p class="lesson"><strong>Da ricordare:</strong> {ply.lesson}</p>}
+              <p>{said?.text}</p>
+              {said?.lesson && ply.color === (mine ?? ply.color) && <p class="lesson"><strong>Da ricordare:</strong> {said.lesson}</p>}
+              {times[at - 1] !== undefined && <p class="quiet">Tempo per la mossa: {seconds(times[at - 1])}</p>}
             </>
           )}
         </section>
@@ -346,7 +359,7 @@ function Annotated({ subject, analysis }: { subject: Subject; analysis: Analysis
               {correctable && ply && (
                 <>
                   <button class="secondary" onClick={() => setRetry({ fen: ply.fenBefore, state: 'try', count: 0 })}>Riprova tu</button>
-                  <button class="secondary" onClick={() => showLine('why')}>Perché?</button>
+                  <button class="secondary" onClick={() => showLine('why')}>{said?.show ?? 'Perché?'}</button>
                   <button class="secondary" onClick={() => showLine('best')}>Mossa migliore</button>
                   {weak && weak !== 'posizione' && <a class="secondary" href={`#/tattiche/debole-${weak}`}>Allena: {groupInfo(weak).name.toLowerCase()}</a>}
                 </>
@@ -431,6 +444,8 @@ function Sheet({ plies, at, go }: { plies: Ply[]; at: number; go: (n: number) =>
 }
 
 function Summary({ subject, analysis }: { subject: Subject; analysis: Analysis }) {
+  const phases = useMemo(() => phaseAccuracy(analysis), [analysis])
+  const grade = (n: number | null) => { if (n === null) return <td class="quiet">–</td>; const g = gradeOf(n); return <td class={`v-${g.v}`}>{g.label}</td> }
   const count = (v: Verdict, c: Color) => analysis.plies.filter((p) => p.verdict === v && p.color === c).length
   const official = subject.accuracy
   const accuracy = official ?? analysis.accuracy
@@ -459,6 +474,7 @@ function Summary({ subject, analysis }: { subject: Subject; analysis: Analysis }
           {(Object.keys(VERDICTS) as Verdict[]).filter((v) => v !== 'forced').map((v) => (
             <tr key={v} class={`v-${v}`}><th scope="row">{VERDICTS[v].name}</th><td>{count(v, 'white')}</td><td><Badge v={v} /></td><td>{count(v, 'black')}</td></tr>
           ))}
+          {phases.map((p) => <tr key={p.phase} class="phase"><th scope="row">{PHASES[p.phase]}</th>{grade(p.white)}<td />{grade(p.black)}</tr>)}
         </tbody>
       </table>
       <p class="quiet">{official

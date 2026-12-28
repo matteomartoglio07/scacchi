@@ -2,14 +2,31 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { ChessComError, type Game, type Outcome } from '../lib/chesscom'
 import { openingIt } from '../lib/openings'
 import { loadLibrary, loadReviewed, type Library, type Profile } from '../lib/store'
+import { Stats } from './Stats'
 import { loadOlder, onLibrary, PAGE, refreshLibrary } from '../lib/sync'
 
 export const OUTCOME: Record<Outcome, string> = { win: 'Vinta', loss: 'Persa', draw: 'Patta' }
 const TIME: Record<string, string> = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', daily: 'Giornaliera' }
 const date = new Intl.DateTimeFormat('it', { day: 'numeric', month: 'short' })
 
-export function Games({ profile }: { profile: Profile }) {
-  const user = profile.chesscom
+export function Games({ profile, tab }: { profile: Profile; tab: 'elenco' | 'andamento' }) {
+  if (!profile.chesscom) {
+    return <><h1>Le tue partite</h1><p>Collega il tuo account chess.com e qui troverai tutte le partite che hai finito, pronte da rivedere.</p><a class="primary" href="#/profilo">Collega chess.com</a></>
+  }
+  return (
+    <>
+      <h1>Le tue partite</h1>
+      <nav class="filters" aria-label="Parti della sezione">
+        <a href="#/partite" aria-current={tab === 'elenco' ? 'page' : undefined}>Elenco</a>
+        <a href="#/partite/andamento" aria-current={tab === 'andamento' ? 'page' : undefined}>Andamento</a>
+      </nav>
+      {tab === 'andamento' ? <Stats profile={profile} /> : <List profile={profile} />}
+    </>
+  )
+}
+
+function List({ profile }: { profile: Profile }) {
+  const user = profile.chesscom!
   const [lib, setLib] = useState<Library | null>(null)
   const [reviewed, setReviewed] = useState<string[]>([])
   const [filter, setFilter] = useState<Outcome | 'all'>('all')
@@ -29,23 +46,19 @@ export function Games({ profile }: { profile: Profile }) {
     if (alive.current) setBusy(false)
   }
   const refresh = () => attempt(async () => {
-    const saved = await loadLibrary(user!)
+    const saved = await loadLibrary(user)
     if (alive.current && saved) setLib(saved)
-    const next = await refreshLibrary(user!)
+    const next = await refreshLibrary(user)
     if (alive.current) setLib(next)
   })
 
   useEffect(() => {
     alive.current = true
     loadReviewed().then((r) => alive.current && setReviewed(r))
-    if (user) refresh()
+    refresh()
     const off = onLibrary((next) => setLib(next))
     return () => { alive.current = false; off() }
   }, [])
-
-  if (!user) {
-    return <><h1>Le tue partite</h1><p>Collega il tuo account chess.com e qui troverai tutte le partite che hai finito, pronte da rivedere.</p><a class="primary" href="#/profilo">Collega chess.com</a></>
-  }
 
   const keep = (g: Game) => filter === 'all' || g.outcome === filter
   const all = lib?.games.filter(keep) ?? []
@@ -60,7 +73,6 @@ export function Games({ profile }: { profile: Profile }) {
 
   return (
     <>
-      <h1>Le tue partite</h1>
       <div class="filters" role="group" aria-label="Filtra per risultato">
         {([['all', 'Tutte'], ['win', 'Vinte'], ['loss', 'Perse'], ['draw', 'Patte']] as const).map(([v, label]) => (
           <button key={v} aria-pressed={filter === v} onClick={() => { setFilter(v); setShown(PAGE) }}>{label}</button>

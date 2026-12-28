@@ -7,6 +7,7 @@ import { parseInfo, type Evaluation, type Evaluator } from './engine'
 import { classify, formatScore, gameAccuracy, winPercent } from './judge'
 import { fullName, mergeNews, newsFromPgn, surname } from './news'
 import { openingIt, positionKey } from './openings'
+import { commentOn } from './review'
 import { newProgress, pickPuzzle, recordResult, type Puzzle } from './puzzles'
 
 const raw = (over: Partial<RawGame> = {}): RawGame => ({
@@ -118,8 +119,8 @@ describe('cambi e riprese', () => {
     const c = new Chess()
     ;['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4'].forEach((m) => c.move(m))
     const take = c.history({ verbose: true }).at(-1)!
-    expect(reason(c.move('Nxd4'), take)).toBe('riprende il pezzo')
-    expect(reason(c.move('Nxd4'))).toBe('cambia i pezzi')
+    expect(reason(c.move('Nxd4'), take)).toBe('riprende il pedone')
+    expect(reason(c.move('Nxd4'))).toBe('cambia i cavalli')
   })
 })
 
@@ -133,8 +134,8 @@ describe('analisi', () => {
     const a = await analyseGame('1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0', engine)
     expect(engine.seen).toHaveLength(7)
     expect(a.plies[5]).toMatchObject({ verdict: 'blunder', bestLine: ['g7g6'] })
-    expect(a.plies[5].comment).toContain('Permette Dxf7#, scacco matto.')
-    expect(a.plies[6]).toMatchObject({ verdict: 'best', comment: 'Scacco matto.' })
+    expect(commentOn(a, 5).text).toContain('Permette Dxf7, scacco matto.')
+    expect(a.plies[6]).toMatchObject({ verdict: 'best' })
     expect(a.accuracy.white!).toBeGreaterThan(a.accuracy.black!)
   })
   it('spiega la perdita di un pezzo', async () => {
@@ -146,9 +147,10 @@ describe('analisi', () => {
     })
     const a = await analyseGame('1. e4 e5 2. Qg4 d6 3. Nc3 Bxg4 0-1', engine)
     expect(a.plies[4].verdict).toBe('blunder')
-    expect(a.plies[4].comment).toContain('Lascia la donna in g4 senza difesa: Axg4 la cattura gratis')
-    expect(a.plies[4].lesson).toContain('senza difesa')
-    expect(a.plies[4].comment).toContain('da equilibrata a persa')
+    expect(commentOn(a, 4).text).toContain('La donna in g4 era già sotto attacco e la mossa non la salva: Axg4 la cattura.')
+    expect(commentOn(a, 4).show).toBe('Mostra il pezzo perso')
+    expect(commentOn(a, 4).lesson).toContain('sta attaccando')
+    expect(commentOn(a, 4).text).toContain('da equilibrata a persa')
   })
   it('gestisce promozioni e mosse obbligate', async () => {
     const a = await analyseGame('[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/8/K7 w - - 0 1"]\n\n1. a8=Q+ Kg7 *', fake())

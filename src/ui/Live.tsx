@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import type { Analysis } from '../lib/analyse'
 import { sanIt } from '../lib/comment'
+import { commentOn } from '../lib/review'
 import type { Color } from '../lib/chesscom'
 import { formatScore } from '../lib/judge'
 import { loadLive, loadOpenLive, saveAnalysis, saveLive, saveOpenLive, type LiveGame } from '../lib/store'
@@ -351,7 +353,7 @@ function Play({ start, moves, chess, sight, advice, training, onMove, onUndo, on
           ) : training && ply ? (
             <>
               <h2><Badge v={ply.verdict} /><span>{ply.san} <em>è {VERDICTS[ply.verdict].label}</em></span></h2>
-              <p>{ply.comment}</p>
+              <Said analysis={advice!.analysis!} />
             </>
           ) : (
             <>
@@ -373,4 +375,9 @@ function Play({ start, moves, chess, sight, advice, training, onMove, onUndo, on
       </div>
     </div>
   )
+}
+
+/** Il commento all'ultima mossa: si ricalcola solo quando arriva una nuova analisi. */
+function Said({ analysis }: { analysis: Analysis }) {
+  return <p>{useMemo(() => commentOn(analysis, analysis.plies.length - 1).text, [analysis])}</p>
 }
