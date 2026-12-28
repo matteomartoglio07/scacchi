@@ -317,7 +317,7 @@ describe('analisi in parallelo', () => {
 })
 
 it('traduce le aperture anche con i nomi di chess.com', () => {
-  expect(openingIt('Kings Pawn Opening Kings Knight Variation')).toBe('Partita di re, variante Kings Knight')
+  expect(openingIt('Kings Pawn Opening Kings Knight Variation')).toBe('Partita di re, variante di cavallo di re')
   expect(openingIt('Closed Sicilian Defense')).toBe('Difesa Siciliana chiusa')
   expect(openingIt('Undefined')).toBe('')
 })

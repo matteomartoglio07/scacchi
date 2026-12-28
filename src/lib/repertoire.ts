@@ -18,12 +18,17 @@ export interface Spot {
   path: string[]
   moves: Habit[]
 }
+/** Che cosa è successo nelle prime mosse di una partita. */
+export interface Start { id: string; castled: boolean; queen: boolean; /** È arrivata a dieci mosse per parte. */ long: boolean }
 export interface Exit extends Habit { spot: Spot }
 export interface Opening {
   id: string
   name: string
   color: Color
   t: Tally
+  games: Start[]
+  /** Varianti riconosciute dalle posizioni, dalla più giocata. */
+  variants: { name: string; t: Tally }[]
   spots: Map<string, Spot>
   /** Dove l'utente lascia per primo le mosse conosciute, dal caso più frequente. */
   exits: Exit[]
@@ -38,16 +43,38 @@ export function firstMoves(pgn: string, max = DEPTH): string[] {
     .map((w) => w.replace(/^\d+\.+/, '')).filter((w) => /^[a-hKQRBNO]/.test(w)).slice(0, max)
 }
 
+/** Nome dell'ultima posizione di teoria raggiunta, qualunque sia l'ordine delle mosse. */
+export function recognise(pgn: string, book: Openings): string {
+  const chess = new Chess()
+  let name = ''
+  for (const san of firstMoves(pgn)) {
+    try { chess.move(san) } catch { break }
+    name = book[positionKey(chess.fen())] || name
+  }
+  return name && openingIt(name)
+}
+
 /** Aperture giocate dall'utente, ricostruite dalle sue partite: posizioni incontrate e mosse scelte. */
 export function repertoire(games: Game[], book: Openings): Opening[] {
   const all = new Map<string, Opening>()
   for (const g of games) {
-    const name = openingIt(g.opening).split(', ')[0]
+    // Il nome si ricava dalle posizioni: chess.com a volte non lo dà, o resta sul generico.
+    const seen = recognise(g.pgn, book) || openingIt(g.opening)
+    const name = seen.split(', ')[0]
     if (!name) continue
     const id = `${g.userColor}-${name}`
-    const o: Opening = all.get(id) ?? { id, name, color: g.userColor, t: none(), spots: new Map(), exits: [] }
+    const o: Opening = all.get(id) ?? { id, name, color: g.userColor, t: none(), games: [], variants: [], spots: new Map(), exits: [] }
     all.set(id, o)
     count(o.t, g)
+    if (seen !== name) {
+      const label = seen.slice(name.length + 2)
+      let v = o.variants.find((x) => x.name === label)
+      if (!v) o.variants.push(v = { name: label, t: none() })
+      count(v.t, g)
+    }
+    const own = g.userColor === 'white' ? 0 : 1
+    const sans = firstMoves(g.pgn).filter((_, i) => i % 2 === own)
+    o.games.push({ id: g.id, castled: sans.some((s) => s.startsWith('O-O')), queen: sans.slice(0, 5).some((s) => s.startsWith('Q')), long: sans.length >= DEPTH / 2 })
     const chess = new Chess()
     const path: string[] = []
     let known = true
@@ -73,6 +100,7 @@ export function repertoire(games: Game[], book: Openings): Opening[] {
     }
   }
   const list = [...all.values()].sort((a, b) => b.t.n - a.t.n)
+  list.forEach((o) => o.variants.sort((a, b) => b.t.n - a.t.n))
   list.forEach((o) => o.exits.sort((a, b) => b.t.n - a.t.n))
   return list
 }

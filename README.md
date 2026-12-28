@@ -7,7 +7,7 @@ App web installabile per migliorare a scacchi, in italiano, per telefono, tablet
 - **Spiegazioni delle mosse** ricavate dalla posizione: pezzi in presa, difensori tolti, inchiodature, minacce, piani; con frecce e seguito da guardare.
 - **Andamento**: risultati, aperture, errori secondo il tempo pensato, partite dopo una sconfitta, consigli.
 - **Rigioca i tuoi errori**: si riparte dalla posizione sbagliata e si finisce la partita contro il computer, tarato sul proprio livello.
-- **Le tue aperture**: ripasso delle prime mosse giocate davvero, con le risposte dei propri avversari.
+- **Le tue aperture**: ripasso delle prime mosse giocate davvero, con le risposte dei propri avversari; varianti riconosciute dalle posizioni, varianti da provare, situazioni possibili e consigli.
 - **Elo stimato** della singola partita, da precisione, livello dei giocatori e risultato (stima propria: chess.com non pubblica la formula).
 - **Copia di sicurezza**: dal Profilo si salvano i progressi in un file e si ripristinano, anche su un altro dispositivo.
 - **Tattiche generali**: 5146 esercizi divisi per tema.

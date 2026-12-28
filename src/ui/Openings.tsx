@@ -1,13 +1,16 @@
 import { Chess } from 'chess.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { branches, casesFor, improve, linesFor, uciOf } from '../lib/advice'
 import { explain, playLine, sanIt, uciMove } from '../lib/comment'
 import { Engine, type Candidate } from '../lib/engine'
+import { guideFor } from '../lib/guides'
 import { classify } from '../lib/judge'
 import { loadOpenings, positionKey, type Openings as Names } from '../lib/openings'
 import { countDay } from '../lib/puzzles'
 import { costOf, DEPTH, FINE, inBook, mastery, repertoire, rivalMove, teach, type Exit, type Memory, type Opening } from '../lib/repertoire'
 import { points } from '../lib/stats'
-import { loadLibrary, loadMemory, loadProgress, rememberSpot, saveProgress, type Profile } from '../lib/store'
+import { loadLibrary, loadMemory, loadMistakes, loadProgress, rememberSpot, saveProgress, type Profile } from '../lib/store'
+import type { Mistake } from '../lib/training'
 import { loadOlder } from '../lib/sync'
 import { Board, MiniBoard } from './Board'
 import { Icon } from './icons'
@@ -18,13 +21,13 @@ const matches = (n: number) => (n === 1 ? 'una partita' : `${n} partite`)
 const side = (o: Opening) => (o.color === 'white' ? 'con il Bianco' : 'con il Nero')
 const numbered = (e: Exit) => `${Math.floor(e.spot.path.length / 2) + 1}${e.spot.path.length % 2 ? '…' : '.'} ${sanIt(e.san)}`
 
-interface Data { list: Opening[]; memory: Memory; book: Names; games: number; more: boolean }
+interface Data { list: Opening[]; memory: Memory; book: Names; games: number; more: boolean; mistakes: Mistake[] }
 function useRepertoire(profile: Profile) {
   const [data, setData] = useState<Data>()
   const user = profile.chesscom
   const read = async () => {
-    const [lib, memory, book] = await Promise.all([user ? loadLibrary(user) : undefined, loadMemory(), loadOpenings()])
-    setData({ list: repertoire(lib?.games ?? [], book), memory, book, games: lib?.games.length ?? 0, more: !!lib?.pending.length })
+    const [lib, memory, book, mistakes] = await Promise.all([user ? loadLibrary(user) : undefined, loadMemory(), loadOpenings(), loadMistakes()])
+    setData({ list: repertoire(lib?.games ?? [], book), memory, book, mistakes, games: lib?.games.length ?? 0, more: !!lib?.pending.length })
   }
   useEffect(() => { read() }, [])
   return { data, read }
@@ -44,8 +47,7 @@ export function OpeningList({ profile }: { profile: Profile }) {
     setBusy(false)
   }
   if (!data) return <p class="quiet" role="status">Guardo come apri le tue partite…</p>
-  const often = data.list.filter((o) => o.t.n >= 2)
-  const list = often.length ? often : data.list
+  const { list } = data
   return (
     <>
       <header class="page-head">
@@ -54,9 +56,9 @@ export function OpeningList({ profile }: { profile: Profile }) {
       </header>
       {!list.length ? <p>{profile.chesscom ? 'Quando avrai finito qualche partita, qui troverai le aperture che giochi.' : <>Collega chess.com dal <a href="#/profilo">Profilo</a>: ricavo le aperture dalle tue partite.</>}</p> : (
         <>
-          <p>Le aperture che giochi davvero. L'avversario risponde come hanno fatto i tuoi avversari, e quando una tua mossa abituale non va ti propongo quella giusta.</p>
+          <p>Le riconosco dalle posizioni delle tue partite. Apri la tua per vedere varianti, situazioni possibili e consigli. Nel ripasso l'avversario risponde come hanno fatto i tuoi avversari, e quando una tua mossa abituale non va ti propongo quella giusta.</p>
           <ul class="list">
-            {list.slice(0, 12).map((o) => {
+            {list.slice(0, 20).map((o) => {
               const m = mastery(o, data.memory)
               return (
                 <li key={o.id}><a class="story" href={`#/aperture/${encodeURIComponent(o.id)}`}>
@@ -75,13 +77,21 @@ export function OpeningList({ profile }: { profile: Profile }) {
   )
 }
 
+/** `line`: mosse da seguire esattamente, per provare una variante; `note`: spiegazione da mostrare alla mossa giusta. */
+interface Run { n: number; path: string[]; line?: string[]; note?: string; title?: string }
+
 export function OpeningPage({ id, profile }: { id: string; profile: Profile }) {
   const { data } = useRepertoire(profile)
-  const [run, setRun] = useState<{ n: number; path: string[] }>()
+  const [run, setRun] = useState<Run>()
   if (!data) return null
   const o = data.list.find((x) => x.id === id)
   if (!o) return <><h1>Apertura non trovata</h1><p>Non compare più tra le tue partite. <a href="#/aperture">Vedi le tue aperture</a>.</p></>
-  const start = (path: string[]) => { setRun({ n: (run?.n ?? 0) + 1, path }); scrollTo(0, 0) }
+  const start = (path: string[], more: Omit<Run, 'n' | 'path'> = {}) => { setRun({ ...more, n: (run?.n ?? 0) + 1, path }); scrollTo(0, 0) }
+  const guide = guideFor(o.id)
+  const tips = improve(o, data.mistakes)
+  const lines = guide ? linesFor(guide, o) : branches(o, data.book).map((item) => ({ item, path: uciOf(item.moves), times: 0 }))
+  const cases = guide ? casesFor(guide, o) : []
+  const text = (path: string[]) => playLine(START, path).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + sanIt(m.san)).join(' ')
   const exits = o.exits.slice(0, 3)
   return (
     <div class="review">
@@ -90,9 +100,59 @@ export function OpeningPage({ id, profile }: { id: string; profile: Profile }) {
         <h1>{o.name}</h1>
         <p class="quiet">{side(o).replace('c', 'C')}, {matches(o.t.n)}, {Math.round(points(o.t))} punti su 100</p>
       </header>
-      {run ? <Drill key={run.n} o={o} data={data} path={run.path} start={profile.startRating} again={() => start(run.path)} close={() => { setRun(undefined); scrollTo(0, 0) }} /> : (
+      {run ? <Drill key={run.n} o={o} data={data} run={run} start={profile.startRating} again={() => start(run.path, run)} close={() => { setRun(undefined); scrollTo(0, 0) }} /> : (
         <>
+          {guide && <p>{guide.idea}</p>}
           <button class="primary" onClick={() => start([])}>Ripassa dalla prima mossa</button>
+          {o.variants.length > 0 && (
+            <section class="exits">
+              <h2>Varianti riconosciute nelle tue partite</h2>
+              <ul class="plain">{o.variants.map((v) => <li key={v.name}><strong>{v.name[0].toUpperCase() + v.name.slice(1)}</strong> <span class="state">{matches(v.t.n)}, {Math.round(points(v.t))} punti su 100</span></li>)}</ul>
+            </section>
+          )}
+          <section class="advice">
+            <h2>Come migliorarla</h2>
+            <ul>
+              {tips.map((t) => <li key={t.text}>{t.text} {t.mistake && <a href={`#/rigioca/${t.mistake}`}>Rigioca da qui</a>}</li>)}
+              {guide?.plans.map((p) => <li key={p}>{p}</li>)}
+              {!tips.length && !guide && <li>Nelle tue partite non vedo ancora errori ripetuti in questa apertura. Ripassala e giocala ancora: i consigli arrivano con le prossime partite.</li>}
+            </ul>
+          </section>
+          {lines.length > 0 && (
+            <section class="exits">
+              <h2>Varianti da provare</h2>
+              <ul>
+                {lines.map(({ item, path, times }) => (
+                  <li key={item.moves} class="exit">
+                    <MiniBoard fen={playLine(START, path).at(-1)!.after} orientation={o.color} last={path.at(-1)} />
+                    <div>
+                      <strong>{item.name[0].toUpperCase() + item.name.slice(1)}</strong>
+                      <p>{item.why} <span class="state">{times ? `L’hai già incontrata in ${matches(times)}.` : 'Nuova per te.'}</span></p>
+                      <p class="variation-text">{text(path)}</p>
+                      <button class="secondary" onClick={() => start([], { line: path, title: item.name })}>Prova la variante</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {cases.length > 0 && (
+            <section class="exits">
+              <h2>Situazioni che possono capitare</h2>
+              <ul>
+                {cases.map(({ item, path, times }) => (
+                  <li key={item.moves} class="exit">
+                    <MiniBoard fen={playLine(START, path).at(-1)!.after} orientation={o.color} last={path.at(-1)} />
+                    <div>
+                      <strong>L'avversario gioca {sanIt(item.moves.split(' ').at(-1)!)}</strong>
+                      <p>{item.what} <span class="state">{times > 0 && `Ti è già capitato in ${matches(times)}.`}</span></p>
+                      <button class="secondary" onClick={() => start(path, { line: uciOf(`${item.moves} ${item.answer}`), note: item.why })}>Trova la risposta</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {exits.length > 0 && (
             <section class="exits">
               <h2>Dove esci dalla teoria</h2>
@@ -120,7 +180,7 @@ type Status = 'rival' | 'play' | 'check' | 'told' | 'end' | 'broken'
 interface Told { good: boolean; title: string; text: string; correct?: string }
 
 /** Una variante dall'inizio alla fine: l'avversario segue le partite dell'utente, poi la teoria. */
-function Drill({ o, data, path, start, again, close }: { o: Opening; data: Data; path: string[]; start: number; again: () => void; close: () => void }) {
+function Drill({ o, data, run: { path, line, note, title: name }, start, again, close }: { o: Opening; data: Data; run: Run; start: number; again: () => void; close: () => void }) {
   const chess = useRef<Chess | null>(null)
   if (!chess.current) {
     chess.current = new Chess()
@@ -154,11 +214,12 @@ function Drill({ o, data, path, start, again, close }: { o: Opening; data: Data;
   const go = async (all: boolean[]) => {
     setTold(undefined)
     setTrial(undefined)
+    if (line && c.history().length >= line.length) return end(all)
     if (c.isGameOver() || (c.history().length >= DEPTH && all.length)) return end(all)
     if (myTurn()) return ask()
     setStatus('rival')
     try {
-      let uci = rivalMove(o, c.fen(), memory.current)
+      let uci = line ? line[c.history().length] : rivalMove(o, c.fen(), memory.current)
       if (!uci) {
         // Finite le proprie partite si continua ancora un po', con la teoria finché c'è.
         if (extra.current++ >= 3) return end(all)
@@ -187,13 +248,13 @@ function Drill({ o, data, path, start, again, close }: { o: Opening; data: Data;
       let all = await list.current!
       const habits = o.spots.get(positionKey(fen))?.moves ?? []
       // Le mosse fuori dalle prime sei si valutano a parte.
-      for (const u of new Set([uci, ...[...habits].sort((a, b) => b.t.n - a.t.n).slice(0, 1).map((h) => h.uci)])) {
+      for (const u of new Set([uci, ...(line ? [line[c.history().length]] : []), ...[...habits].sort((a, b) => b.t.n - a.t.n).slice(0, 1).map((h) => h.uci)])) {
         if (all.some((x) => x.uci === u)) continue
         const after = playLine(fen, [u])[0].after
         if (new Chess(after).isGameOver()) continue
         all = [...all, { uci: u, score: (await engine.current!.evaluate(after, NODES)).score }]
       }
-      const target = teach(all, fen, habits, data.book)
+      const target = line ? line[c.history().length] : teach(all, fen, habits, data.book)
       const mine = all.find((x) => x.uci === uci)
       const cost = mine ? costOf(all, mine, o.color) : 0
       const right = uci === target || cost <= FINE
@@ -203,22 +264,24 @@ function Drill({ o, data, path, start, again, close }: { o: Opening; data: Data;
       const say = explain({
         move: done, verdict: right ? 'best' : classify(cost), before: all[0].score, after: mine?.score ?? all[0].score,
         bestLine: right ? [uci] : [target], replyLine: why ?? [],
-      }).text
-      const name = sanIt(playLine(fen, [target])[0].san)
+      }).text.replace(/^La scelta più precisa/, uci === target ? '$&' : 'Una buona scelta')
+      const wanted = sanIt(playLine(fen, [target])[0].san)
       memory.current = await rememberSpot(memory.current, fen, right)
       if (!alive.current) return
       const next = [...marks, right]
       setMarks(next)
       if (uci === target) {
-        setTold({ good: true, title: book ? 'Giusta' : 'Giusta, anche se non è di teoria', text: say })
+        setTold({ good: true, title: book ? 'Giusta' : 'Giusta, anche se non è di teoria', text: note ?? say, correct: note && target })
+        // La spiegazione di una situazione resta finché l'utente non va avanti.
+        if (note) return setStatus('told')
         push(uci)
         await wait(2000)
         if (alive.current) go(next)
       } else {
         const usual = habits.some((h) => h.uci === target)
         setTold({
-          good: right, correct: target, title: right ? 'Va bene anche questa' : `Meglio ${name}`,
-          text: right ? `${say} ${usual ? `Tu di solito giochi ${name}: continuiamo da lì.` : `Il ripasso prosegue con ${name}.`}` : say,
+          good: right, correct: target, title: right ? 'Va bene anche questa' : `Meglio ${wanted}`,
+          text: right ? `${say} ${usual && !line ? `Tu di solito giochi ${wanted}: continuiamo da lì.` : `Il ripasso prosegue con ${wanted}.`}` : note ? `${say} ${note}` : say,
         })
         setStatus('told')
       }
@@ -244,12 +307,12 @@ function Drill({ o, data, path, start, again, close }: { o: Opening; data: Data;
       <div class="notes">
         <section class={`comment ${told ? (told.good ? 'v-best' : 'v-mistake') : ''}`} aria-live="polite">
           <h2>{title}</h2>
-          <p>{told?.text ?? (status === 'end' ? (right === marks.length ? 'Questa variante la conosci. Al prossimo giro l’avversario può cambiare strada.' : 'Le posizioni sbagliate torneranno più spesso nei prossimi ripassi.')
-            : status === 'broken' ? 'Ricarica la pagina e riprova.' : 'Gioca la mossa che faresti in partita.')}</p>
+          <p>{told?.text ?? (status === 'end' ? (line && right === marks.length ? 'La conosci. Provala nella prossima partita.' : right === marks.length ? 'Questa variante la conosci. Al prossimo giro l’avversario può cambiare strada.' : 'Le posizioni sbagliate torneranno più spesso nei prossimi ripassi.')
+            : status === 'broken' ? 'Ricarica la pagina e riprova.' : name ? `Variante: ${name[0].toLowerCase()}${name.slice(1)}.` : 'Gioca la mossa che faresti in partita.')}</p>
         </section>
         <div class="actions">
           {status === 'told' ? <button class="primary" onClick={accept}>Continua</button>
-            : status === 'end' ? <button class="primary" onClick={again}>Un'altra variante</button> : null}
+            : status === 'end' ? <button class="primary" onClick={again}>{line ? 'Ripeti' : 'Un’altra variante'}</button> : null}
           <button class="secondary" onClick={close}>{status === 'end' ? 'Torna all’apertura' : 'Smetti'}</button>
         </div>
         {c.history().length > 0 && <p class="variation-text">{playLine(START, c.history({ verbose: true }).map((h) => h.lan)).map((h) => sanIt(h.san)).join(' ')}</p>}

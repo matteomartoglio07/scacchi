@@ -13,7 +13,7 @@ export function loadOpenings(): Promise<Openings> {
 }
 
 const FAMILY: Record<string, string> = {
-  'Alekhine Defense': 'Difesa Alekhine', 'Benoni Defense': 'Difesa Benoni', 'Benko Gambit': 'Gambetto Benko',
+  'Ware Opening': 'Apertura Ware', 'Alekhine Defense': 'Difesa Alekhine', 'Benoni Defense': 'Difesa Benoni', 'Benko Gambit': 'Gambetto Benko',
   "Bird Opening": 'Apertura Bird', "Bishop's Opening": "Apertura d'alfiere", 'Bogo-Indian Defense': 'Difesa Bogo-indiana',
   'Caro-Kann Defense': 'Difesa Caro-Kann', 'Catalan Opening': 'Apertura Catalana', 'Danish Gambit': 'Gambetto Danese',
   'Dutch Defense': 'Difesa Olandese', 'English Opening': 'Apertura Inglese', 'English Defense': 'Difesa Inglese',
@@ -36,6 +36,13 @@ const KIND: [RegExp, string][] = [
   [/^(.+) Defense$/, 'difesa $1'], [/^(.+) System$/, 'sistema $1'],
 ]
 
+const WORDS: Record<string, string> = {
+  Advance: 'variante di avanzata', 'Old Sicilian': 'siciliana antica', Exchange: 'variante di cambio', Classical: 'variante classica', Normal: 'variante normale', Main: 'linea principale',
+  Open: 'variante aperta', Closed: 'variante chiusa', Modern: 'variante moderna', 'Two Knights': 'variante dei due cavalli', 'Three Knights': 'variante dei tre cavalli',
+  'Four Knights': 'variante dei quattro cavalli', Spanish: 'variante spagnola', Scotch: 'variante scozzese', Italian: 'variante italiana', Traditional: 'linea tradizionale',
+  "King's Knight": 'variante di cavallo di re', 'Kings Knight': 'variante di cavallo di re', Berlin: 'difesa berlinese', Dragon: 'variante del Dragone', Symmetrical: 'variante simmetrica',
+}
+
 /** chess.com toglie apostrofi e accenti dai nomi: "Kings Pawn Opening". */
 const plain = (s: string) => s.normalize('NFD').replace(/['’\u0300-\u036f]/g, '')
 
@@ -49,5 +56,6 @@ export function openingIt(name: string): string {
   const first = rest?.split(', ')[0]
   if (!first) return base
   const kind = KIND.find(([re]) => re.test(first))
-  return `${base}, ${kind ? first.replace(kind[0], kind[1]) : first}`
+  const it = WORDS[first.replace(/ (Variation|Attack|Defense|System|Line)$/, '')]
+  return `${base}, ${it ?? (kind ? first.replace(kind[0], kind[1]) : first)}`
 }
