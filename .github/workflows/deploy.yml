@@ -11,11 +11,8 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,5 +25,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+  # In un lavoro separato: subito dopo il caricamento GitHub a volte non trova ancora il pacchetto.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.again.outputs.page_url || steps.pages.outputs.page_url }}
+    steps:
       - id: pages
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 20
+      - id: again
+        if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v5
